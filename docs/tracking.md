@@ -188,6 +188,13 @@ The player copied a backup code to move their stats to another device.
 ### `next_puzzle_click`
 After the clock passed midnight, the player pressed "Play today's puzzle". No fields.
 
+### `easter_egg`
+The player found an Easter egg (see `js/eggs.js`). Sent each time one is set off. Seasonal colors and win effects come on by themselves, so they aren't counted.
+
+| Field | Values |
+|---|---|
+| `egg_name` | `same_digit` (submitted the same digit in every open cell; the digit isn't sent), `first_guess_win`, `last_guess_win`, `konami` (turned the retro number pad on) or `title_taps` (renamed the title) |
+
 ## What you can measure with these events
 
 | Question | How |
@@ -197,6 +204,7 @@ After the clock passed midnight, the player pressed "Play today's puzzle". No fi
 | Is a puzzle too hard? | Win rate and average `guesses_used` from `puzzle_complete`, by `puzzle.puzzle_id`, `puzzle.weekday` or `puzzle.difficulty` |
 | Which clues are hardest? | `puzzle_complete` (`result`) broken down by `puzzle.row_rules` and `puzzle.col_rules` |
 | How guesses improve | `cells_correct` and `cells_close` by `guess_number` |
+| Who finds the Easter eggs | `easter_egg` by `egg_name`, and by `player.games_played` |
 | Confusion with the rules | Rate of `guess_rejected` by `reason`; `refused_entries`; `dialog_open` for `help` after the first visit |
 | Retention and habit | `player.current_streak`, `player.games_played`, `load_state: resumed_finished` (players coming back after finishing) |
 | Virality | `share` by `method`, `image_format` and `content_type`; `dialog_open` for `share` against `share` (players who looked but didn't share); the share rate per `puzzle_complete` |
@@ -207,7 +215,7 @@ After the clock passed midnight, the player pressed "Play today's puzzle". No fi
 
 1. Add the GTM container snippet to the `<head>` and `<body>` of `index.html`.
 2. Create **Data Layer Variables** (version 2) for the fields you want, using dot paths such as `event_data.guess_number`, `puzzle.puzzle_id`, `game.status` and `player.current_streak`.
-3. Create a **Custom Event** trigger. Set the event name to the regex `^(game_load|puzzle_start|guess_submit|guess_rejected|puzzle_complete|puzzle_exit|share|dialog_open|setting_change|stats_export|stats_import|next_puzzle_click|puzzle_load_error)$`.
+3. Create a **Custom Event** trigger. Set the event name to the regex `^(game_load|puzzle_start|guess_submit|guess_rejected|puzzle_complete|puzzle_exit|share|dialog_open|setting_change|stats_export|stats_import|next_puzzle_click|easter_egg|puzzle_load_error)$`.
 4. Create one **GA4 Event** tag. Set the event name to `{{Event}}`, add the variables as event parameters, and fire it on that trigger.
 5. In GA4, register the parameters you want to report on as custom dimensions and metrics. Good starting points are `puzzle_id`, `difficulty`, `weekday`, `guess_number`, `result`, `method` and `status`.
 

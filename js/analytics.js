@@ -28,7 +28,8 @@ export const EVENTS = Object.freeze({
     SETTING_CHANGE: 'setting_change',
     STATS_EXPORT: 'stats_export',
     STATS_IMPORT: 'stats_import',
-    NEXT_PUZZLE_CLICK: 'next_puzzle_click'
+    NEXT_PUZZLE_CLICK: 'next_puzzle_click',
+    EASTER_EGG: 'easter_egg'
 });
 
 // `target` is the array to push to (window.dataLayer in the browser, a plain

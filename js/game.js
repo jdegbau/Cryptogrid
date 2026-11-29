@@ -11,7 +11,7 @@ import { rollInNumbers } from './rollIn.js';
 import { createCellInput, attachGuessPopover, setupKeypad, guessQuality } from './input.js';
 import {
     setResultMessage, setEndResult, updateGuessIcons, setupDialog,
-    playWinEffect, playLoseEffect, shake
+    playWinEffect, playLoseEffect, shake, showToast, wobbleLastPip
 } from './ui.js';
 import { setupStatsDialog } from './stats.js';
 import { buildResultShare, gameUrl, CELL_EMOJI } from './share.js';
@@ -20,6 +20,9 @@ import { openShareSheet } from './shareSheet.js';
 import { setupSettingsDialog } from './settings.js';
 import { track, EVENTS, setContextProvider, setTrackingEnabled, inputDevice, displayMode, ruleList, seconds } from './analytics.js';
 import { readAdminMode, practicePuzzleID, setupAdmin } from './admin.js';
+import {
+    sameDigitLine, winFlavor, seasonFor, applySeason, setupKonami, setupTitleTaps, trackEgg, FIRST_GUESS_WIN, LAST_GUESS_WIN
+} from './eggs.js';
 
 const TOTAL_GUESSES = 5;
 const WIN_MESSAGE = "Congratulations! You've solved the puzzle!";
@@ -382,7 +385,13 @@ const endGame = (won, { restoring = false, celebrateAfterMs = 0 } = {}) => {
     shareButton.hidden = false;
     shareButton.classList.toggle('glow', !restoring);
 
-    setEndResult(won ? WIN_MESSAGE : LOSE_MESSAGE, won ? 'win' : 'lose', !restoring);
+    // Submitted guesses that weren't the solution; a win adds the winning one.
+    const wrongGuesses = TOTAL_GUESSES - state.guessesLeft;
+    const guessesUsed = won ? wrongGuesses + 1 : wrongGuesses;
+    // A win on the first or the last guess gets its own line (eggs.js).
+    const flavor = won ? winFlavor(wrongGuesses, TOTAL_GUESSES) : { kind: null };
+
+    setEndResult(won ? flavor.message || WIN_MESSAGE : LOSE_MESSAGE, won ? 'win' : 'lose', !restoring);
     editableInputs().forEach(input => { input.disabled = true; });
     $('keypad').hidden = true;
     // The clues stay up: tapping a cell still shows its two (see setupClueHighlight).
@@ -392,12 +401,11 @@ const endGame = (won, { restoring = false, celebrateAfterMs = 0 } = {}) => {
     startCountdown();
     lockBoardSize();
 
-    // Submitted guesses that weren't the solution; a win adds the winning one.
-    const wrongGuesses = TOTAL_GUESSES - state.guessesLeft;
-    const guessesUsed = won ? wrongGuesses + 1 : wrongGuesses;
     const timeSpent = elapsedSeconds();
     if (!restoring) {
-        if (won) playWinEffect(celebrateAfterMs); else playLoseEffect();
+        if (won) playWinEffect(celebrateAfterMs, { big: flavor.kind === 'first' }); else playLoseEffect();
+        if (flavor.kind === 'last') wobbleLastPip();
+        if (flavor.kind) trackEgg(flavor.kind === 'first' ? 'first_guess_win' : 'last_guess_win');
         if (!state.practice) recordResult(storage, { date: state.puzzleDate, win: won, guessesUsed, timeSpent, v: STATS_VERSION });
         // After recordResult, so the player context includes this game.
         track(EVENTS.PUZZLE_COMPLETE, {
@@ -495,6 +503,12 @@ const checkSolution = () => {
 
     const solved = isSolved(readUserSolution(), state.answerGrid);
     if (!solved) state.guessesLeft--;
+    // The same digit in every open cell gets a line of its own (eggs.js).
+    const sameDigit = solved ? null : sameDigitLine(inputs.map(input => input.value));
+    if (sameDigit) {
+        showToast(sameDigit, 3000);
+        trackEgg('same_digit');
+    }
     // Sent before puzzle_complete, so the guess comes first in reports.
     track(EVENTS.GUESS_SUBMIT, { ...guessData, result: solved ? 'solved' : 'not_solved' });
 
@@ -631,6 +645,10 @@ const setupCluesSheet = () => {
 };
 
 const init = async () => {
+    // Seasonal colors, from the real day even while practicing.
+    applySeason(seasonFor(getPuzzleDate()));
+    setupKonami();
+    setupTitleTaps();
     setContextProvider(analyticsContext);
     settings = setupSettingsDialog(storage, setupDialog);
     setupStatsDialog(storage, () => state.puzzleDate || getPuzzleDate());
@@ -719,6 +737,9 @@ const adminActions = () => ({
         return null;
     },
     playWin: () => playWinEffect(0),
+    playFirstGuessWin: () => { showToast(FIRST_GUESS_WIN); playWinEffect(0, { big: true }); },
+    playLastGuessWin: () => { showToast(LAST_GUESS_WIN); wobbleLastPip(); playWinEffect(0); },
+    setSeason: applySeason,
     playLose: playLoseEffect,
     wipeToday: () => {
         state.practice = true; // stop this page saving the old game on its way out
