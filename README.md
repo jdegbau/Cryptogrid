@@ -24,6 +24,7 @@ Then open <http://localhost:8000>.
 | `js/input.js` | Cell inputs, the on-screen number pad and the guess-history popover |
 | `js/ui.js` | Result line, toast, dialogs, win/lose effects |
 | `js/stats.js` | Stats dialog; loads Chart.js (pinned, with an integrity hash) on first open |
+| `js/eggs.js` | Easter eggs (spoilers). None of them change the result, the stats or what gets shared. The admin panel can preview them |
 | `js/settings.js` | Settings: theme, high-contrast colors, hiding the timer |
 | `js/analytics.js` | Analytics events pushed to `window.dataLayer` for a tag manager. See [`docs/tracking.md`](docs/tracking.md) for every event and field |
 | `js/share.js` | Share text for results and stats; copying it, with a copy-by-hand fallback |

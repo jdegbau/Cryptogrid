@@ -64,6 +64,7 @@ const setAnswersShown = (show, answerGrid) => {
 // Build the panel and its button. `game` gives what the panel needs:
 //   todayID, currentID, totalPuzzles, practice (bool), answerGrid(),
 //   rollIn(), playLines(), lineDemos, playLine(rule), playWin(), playLose(),
+//   playFirstGuessWin(), playLastGuessWin(), setSeason(name|null),
 //   wipeToday(), clearStats()
 export const setupAdmin = (game) => {
     const titleId = 'admin-title';
@@ -110,6 +111,16 @@ export const setupAdmin = (game) => {
             button('All line effects', after(game.playLines)),
             button('Win', after(game.playWin)),
             button('Lose', after(game.playLose))
+        ]),
+
+        el('h3', { textContent: 'Easter eggs' }),
+        el('p', { className: 'admin-help', textContent: 'A season lasts until you reload. Konami code: ↑↑↓↓←→←→BA. Title: tap it 7 times.' }),
+        el('div', { className: 'admin-actions admin-actions-compact' }, [
+            button('First-guess win', after(game.playFirstGuessWin)),
+            button('Last-guess win', after(game.playLastGuessWin)),
+            button('Halloween', () => { game.setSeason('halloween'); showToast('Halloween look on. Try a win.'); }),
+            button('Winter', () => { game.setSeason('winter'); showToast('Winter look on. Try a win.'); }),
+            button('No season', () => { game.setSeason(null); showToast('Season off.'); })
         ]),
 
         el('h3', { textContent: 'Line effects' }),

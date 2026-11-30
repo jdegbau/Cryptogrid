@@ -75,10 +75,13 @@ const confettiColors = () => [
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
-let activeConfetti = null;
+// One full-screen canvas at a time. `step(ctx, dt, elapsedMs, w, h)` draws
+// a frame and returns how many particles are still going; at zero the
+// canvas goes away.
+let activeCanvas = null;
 
-const launchConfetti = (bursts) => {
-    activeConfetti?.stop();
+const runCanvas = (step) => {
+    activeCanvas?.stop();
 
     const canvas = document.createElement('canvas');
     canvas.className = 'confetti-canvas';
@@ -95,9 +98,42 @@ const launchConfetti = (bursts) => {
     resize();
     window.addEventListener('resize', resize);
 
-    const colors = confettiColors();
+    let last = performance.now();
+    let elapsed = 0;
+    let frame;
+
+    const stop = () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener('resize', resize);
+        canvas.remove();
+        if (activeCanvas?.canvas === canvas) activeCanvas = null;
+    };
+
+    const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        elapsed += dt * 1000;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (step(ctx, dt, elapsed, window.innerWidth, window.innerHeight) === 0) stop();
+        else frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    activeCanvas = { canvas, stop };
+};
+
+const screenScale = () => Math.min(1.25, Math.max(0.75, window.innerWidth / 700));
+
+// `particles` start at their `delay` (ms) and live for `life` (s).
+const isLive = (p, elapsed, h) => {
+    if (elapsed < p.delay) return 'waiting';
+    const t = (elapsed - p.delay) / 1000;
+    return t <= p.life && p.y <= h + 40 ? t : null;
+};
+
+const launchConfetti = (bursts, colors = confettiColors()) => {
     const particles = [];
-    const scale = Math.min(1.25, Math.max(0.75, window.innerWidth / 700));
+    const scale = screenScale();
 
     // `burst`: where, which way, how wide a spread, how many, how fast, and when.
     bursts.forEach(({ x, y, angle, spread, count, speed, delay = 0 }) => {
@@ -127,29 +163,13 @@ const launchConfetti = (bursts) => {
     });
 
     const gravity = 1100 * scale;
-    let last = performance.now();
-    let elapsed = 0;
-    let frame;
 
-    const stop = () => {
-        cancelAnimationFrame(frame);
-        window.removeEventListener('resize', resize);
-        canvas.remove();
-        if (activeConfetti?.canvas === canvas) activeConfetti = null;
-    };
-
-    const tick = (now) => {
-        const dt = Math.min((now - last) / 1000, 1 / 30);
-        last = now;
-        elapsed += dt * 1000;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-
+    runCanvas((ctx, dt, elapsed, w, h) => {
         let alive = 0;
         for (const p of particles) {
-            if (elapsed < p.delay) { alive++; continue; }
-            const t = (elapsed - p.delay) / 1000;
-            if (t > p.life || p.y > window.innerHeight + 40) continue;
+            const t = isLive(p, elapsed, h);
+            if (t === 'waiting') { alive++; continue; }
+            if (t === null) continue;
             alive++;
 
             // Air drag slows the launch, then pieces flutter down at a
@@ -196,12 +216,120 @@ const launchConfetti = (bursts) => {
             }
             ctx.restore();
         }
+        return alive;
+    });
+};
 
-        if (alive === 0) stop();
-        else frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    activeConfetti = { canvas, stop };
+// --- Seasonal win effects ---
+
+// Snow drifts down over the whole screen, thicker for a bigger win.
+const launchSnow = (amount) => {
+    const scale = screenScale();
+    const w = window.innerWidth;
+    const color = cssVar('--snow', '#ffffff');
+    const flakes = Array.from({ length: Math.round(140 * amount) }, () => ({
+        x: rand(-20, w + 20),
+        y: rand(-60, -10),
+        r: rand(1.6, 4.2) * scale,
+        vy: rand(45, 110) * scale,
+        sway: rand(0, Math.PI * 2),
+        swayRate: rand(0.8, 1.8),
+        swayWidth: rand(12, 36) * scale,
+        delay: rand(0, 2600),
+        life: rand(4.5, 6.5)
+    }));
+    runCanvas((ctx, dt, elapsed, width, h) => {
+        let alive = 0;
+        ctx.fillStyle = color;
+        for (const f of flakes) {
+            const t = isLive(f, elapsed, h);
+            if (t === 'waiting') { alive++; continue; }
+            if (t === null) continue;
+            alive++;
+            f.y += f.vy * dt;
+            f.sway += f.swayRate * dt;
+            const fade = Math.min(1, t / 0.4, (f.life - t) / 0.8);
+            ctx.globalAlpha = Math.max(0, fade) * 0.9;
+            ctx.beginPath();
+            ctx.arc(f.x + Math.sin(f.sway) * f.swayWidth, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        return alive;
+    });
+};
+
+// A bat: two scalloped wings around a small body. `flap` (-1..1) raises
+// and lowers the wingtips.
+const drawBat = (ctx, size, flap) => {
+    const tip = -size * 0.55 * flap;
+    ctx.beginPath();
+    ctx.moveTo(0, -size * 0.12);
+    for (const side of [1, -1]) {
+        ctx.moveTo(0, -size * 0.1);
+        ctx.quadraticCurveTo(side * size * 0.45, -size * 0.35 + tip * 0.5, side * size, tip);
+        // Scalloped trailing edge, back towards the body.
+        ctx.quadraticCurveTo(side * size * 0.8, size * 0.05 + tip * 0.4, side * size * 0.62, size * 0.12 + tip * 0.3);
+        ctx.quadraticCurveTo(side * size * 0.45, size * 0.02 + tip * 0.2, side * size * 0.3, size * 0.2 + tip * 0.15);
+        ctx.quadraticCurveTo(side * size * 0.15, size * 0.08, 0, size * 0.22);
+    }
+    ctx.fill();
+    // Body and ears.
+    ctx.beginPath();
+    ctx.ellipse(0, size * 0.02, size * 0.11, size * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.09, -size * 0.12);
+    ctx.lineTo(-size * 0.07, -size * 0.28);
+    ctx.lineTo(-size * 0.01, -size * 0.15);
+    ctx.lineTo(size * 0.01, -size * 0.15);
+    ctx.lineTo(size * 0.07, -size * 0.28);
+    ctx.lineTo(size * 0.09, -size * 0.12);
+    ctx.fill();
+};
+
+// Bats burst out of the grid and flap away up and off the screen.
+const launchBats = (cx, cy, amount) => {
+    const scale = screenScale();
+    const color = cssVar('--bat', '#2a1f3d');
+    const bats = Array.from({ length: Math.round(16 * amount) }, (_, i) => {
+        const a = -Math.PI / 2 + rand(-1.25, 1.25);
+        const v = rand(170, 320) * scale;
+        return {
+            x: cx + rand(-30, 30), y: cy + rand(-20, 20),
+            vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+            size: rand(14, 26) * scale,
+            flap: rand(0, Math.PI * 2),
+            flapRate: rand(14, 20),
+            wobble: rand(0, Math.PI * 2),
+            delay: i * rand(25, 55),
+            life: rand(2.6, 3.6)
+        };
+    });
+    runCanvas((ctx, dt, elapsed, w, h) => {
+        let alive = 0;
+        ctx.fillStyle = color;
+        for (const b of bats) {
+            const t = isLive(b, elapsed, h);
+            if (t === 'waiting') { alive++; continue; }
+            if (t === null || b.y < -60 || b.x < -60 || b.x > w + 60) continue;
+            alive++;
+            b.flap += b.flapRate * dt;
+            b.wobble += dt * 4;
+            // A beat of the wings lifts; between beats the bat drifts.
+            b.x += (b.vx + Math.sin(b.wobble) * 40 * scale) * dt;
+            b.y += (b.vy - Math.max(0, Math.sin(b.flap)) * 60 * scale) * dt;
+            const grow = Math.min(1, t / 0.25);
+            const fade = Math.min(1, (b.life - t) / 0.5);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, fade);
+            ctx.translate(b.x, b.y);
+            ctx.rotate(Math.atan2(b.vy, b.vx) + Math.PI / 2);
+            drawBat(ctx, b.size * grow, Math.sin(b.flap));
+            ctx.restore();
+        }
+        return alive;
+    });
 };
 
 // --- Public ---
@@ -210,9 +338,12 @@ const FLIP_SETTLE_MS = 900; // the guess flip across the grid (see grid.js)
 
 // Confetti goes off once the winning guess has flipped in. The cell wave
 // waits for `waveAfterMs` (e.g. until solved-line effects end), since both
-// animate the same cells.
-export const playWinEffect = (waveAfterMs = 0) => {
+// animate the same cells. `big` (a first-guess win) throws more of it. In
+// season (data-season on <html>) the confetti takes the season's colors
+// and snow falls or bats fly out as well.
+export const playWinEffect = (waveAfterMs = 0, { big = false } = {}) => {
     if (prefersReducedMotion()) return;
+    const season = document.documentElement.dataset.season;
     setTimeout(() => waveGrid('cell-celebrate', 70), Math.max(FLIP_SETTLE_MS, waveAfterMs));
     setTimeout(() => {
         const grid = document.getElementById('grid-cells');
@@ -221,13 +352,31 @@ export const playWinEffect = (waveAfterMs = 0) => {
         const cy = r ? r.top + r.height / 2 : window.innerHeight / 2;
         const w = window.innerWidth;
         const h = window.innerHeight;
-        launchConfetti([
+        const n = big ? 1.7 : 1;
+
+        if (season === 'winter') {
+            launchSnow(n);
+            return;
+        }
+        if (season === 'halloween') {
+            launchBats(cx, cy, n);
+            return;
+        }
+        const bursts = [
             // A pop from the middle of the grid...
-            { x: cx, y: cy, angle: -Math.PI / 2, spread: Math.PI * 2, count: 70, speed: 650, delay: 180 },
+            { x: cx, y: cy, angle: -Math.PI / 2, spread: Math.PI * 2, count: Math.round(70 * n), speed: 650 * (big ? 1.15 : 1), delay: 180 },
             // ...then two cannons from the bottom corners.
-            { x: -10, y: h + 10, angle: -Math.PI / 2 + 0.55, spread: 0.7, count: 70, speed: 1500, delay: 380 },
-            { x: w + 10, y: h + 10, angle: -Math.PI / 2 - 0.55, spread: 0.7, count: 70, speed: 1500, delay: 380 }
-        ]);
+            { x: -10, y: h + 10, angle: -Math.PI / 2 + 0.55, spread: 0.7, count: Math.round(70 * n), speed: 1500, delay: 380 },
+            { x: w + 10, y: h + 10, angle: -Math.PI / 2 - 0.55, spread: 0.7, count: Math.round(70 * n), speed: 1500, delay: 380 }
+        ];
+        if (big) {
+            // A second round from the top corners for the first-guess win.
+            bursts.push(
+                { x: -10, y: h * 0.25, angle: -0.35, spread: 0.6, count: 60, speed: 1300, delay: 900 },
+                { x: w + 10, y: h * 0.25, angle: Math.PI + 0.35, spread: 0.6, count: 60, speed: 1300, delay: 900 }
+            );
+        }
+        launchConfetti(bursts);
     }, FLIP_SETTLE_MS);
 };
 

@@ -202,6 +202,79 @@
     --revealed-text: #ffd08a;
 }
 
+/* Seasons (js/eggs.js sets data-season on <html>): the week up to Halloween
+   and late December swap the purple accent for orange or icy blue. Only the
+   accent changes; the cell colors, and so high contrast, stay as they are.
+   --snow and --bat color the seasonal win effect. Light first, then dark,
+   which is more specific so it wins in a dark theme. */
+:root[data-season="halloween"] {
+    --accent: #c2410c;
+    --accent-soft: #ffedd5;
+    --accent-line: #fff7ed;
+    --primary-bg: #c2410c;
+    --primary-bg-hover: #9a3412;
+    --focus-ring: #c2410c;
+    --chip-text: #9a3412;
+    --bat: #2a1f3d;
+}
+
+:root[data-season="winter"] {
+    --accent: #1d4ed8;
+    --accent-soft: #dbeafe;
+    --accent-line: #eff6ff;
+    --primary-bg: #1d4ed8;
+    --primary-bg-hover: #1e40af;
+    --focus-ring: #1d4ed8;
+    --chip-text: #1e40af;
+    --snow: #7fa8d6;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-season="halloween"]:not([data-theme="light"]) {
+        --accent: #fdba74;
+        --accent-soft: #3b2412;
+        --accent-line: #24180f;
+        --primary-bg: #c2410c;
+        --primary-bg-hover: #9a3412;
+        --focus-ring: #fdba74;
+        --chip-text: #fdba74;
+        --bat: #d8c8ff;
+    }
+
+    :root[data-season="winter"]:not([data-theme="light"]) {
+        --accent: #93c5fd;
+        --accent-soft: #1e2a47;
+        --accent-line: #18203a;
+        --primary-bg: #2563eb;
+        --primary-bg-hover: #1d4ed8;
+        --focus-ring: #93c5fd;
+        --chip-text: #93c5fd;
+        --snow: #eef5ff;
+    }
+}
+
+:root[data-season="halloween"][data-theme="dark"] {
+    --accent: #fdba74;
+    --accent-soft: #3b2412;
+    --accent-line: #24180f;
+    --primary-bg: #c2410c;
+    --primary-bg-hover: #9a3412;
+    --focus-ring: #fdba74;
+    --chip-text: #fdba74;
+    --bat: #d8c8ff;
+}
+
+:root[data-season="winter"][data-theme="dark"] {
+    --accent: #93c5fd;
+    --accent-soft: #1e2a47;
+    --accent-line: #18203a;
+    --primary-bg: #2563eb;
+    --primary-bg-hover: #1d4ed8;
+    --focus-ring: #93c5fd;
+    --chip-text: #93c5fd;
+    --snow: #eef5ff;
+}
+
 /* Hide timer (settings): the clock still runs for stats. */
 :root[data-hide-timer] #timer {
     display: none;
@@ -318,6 +391,10 @@ svg .fill {
     font-size: 1.35rem;
     font-weight: 700;
     letter-spacing: -0.02em;
+    /* Tapping it seven times is an Easter egg (js/eggs.js); don't select the text. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .brand-mark {
@@ -478,6 +555,20 @@ svg .fill {
 .guess-pip.used {
     background: var(--border-strong);
     transform: scale(0.8);
+}
+
+/* The last guess, left over after winning on it (js/ui.js wobbleLastPip). */
+.guess-pip.pip-wobble {
+    animation: pip-wobble 1.2s ease-in-out;
+}
+
+@keyframes pip-wobble {
+    0%, 100% { transform: none; }
+    15% { transform: translateY(-4px) scale(1.35) rotate(-14deg); }
+    30% { transform: translateY(-4px) scale(1.35) rotate(12deg); }
+    45% { transform: translateY(-2px) scale(1.25) rotate(-9deg); }
+    60% { transform: scale(1.15) rotate(6deg); }
+    75% { transform: scale(1.05) rotate(-3deg); }
 }
 
 .timer {
@@ -911,6 +1002,32 @@ svg .fill {
 .keypad.inactive .key {
     opacity: 0.45;
     cursor: default;
+}
+
+/* Retro number pad: the Konami code turns it on (js/eggs.js). Chunky
+   pixel keys, green on black. The tried/close marks keep their colors. */
+.retro-keypad .key {
+    border-radius: 2px;
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Courier New', monospace;
+    font-weight: 700;
+    box-shadow: inset -4px -4px 0 rgba(0, 0, 0, 0.45), inset 4px 4px 0 rgba(255, 255, 255, 0.14);
+}
+
+.retro-keypad .key:not(.key-incorrect):not(.key-hint) {
+    background: #141814;
+    color: #5cff5c;
+    text-shadow: 0 0 6px rgba(92, 255, 92, 0.65);
+}
+
+@media (hover: hover) {
+    .retro-keypad .key:not(.key-incorrect):not(.key-hint):hover {
+        background: #1f2a1f;
+    }
+}
+
+.retro-keypad .key:active {
+    transform: translate(2px, 2px);
+    box-shadow: inset 4px 4px 0 rgba(0, 0, 0, 0.45);
 }
 
 /* ==========================================================================

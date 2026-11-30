@@ -82,6 +82,17 @@ export const setupDialog = (dialog, openButton, closeButtons, onOpen) => {
     return { open };
 };
 
+// The guess left over after a win on the last guess gives a little wobble.
+// The animation is in styles.css, off when reduced motion is on.
+export const wobbleLastPip = () => {
+    const pip = [...document.querySelectorAll('#errors .guess-pip:not(.used)')].at(-1);
+    if (!pip) return;
+    pip.classList.remove('pip-wobble');
+    void pip.offsetWidth;
+    pip.classList.add('pip-wobble');
+    setTimeout(() => pip.classList.remove('pip-wobble'), 1400);
+};
+
 export const shake = (elements) => {
     elements.forEach(el => {
         el.classList.add('shake');
