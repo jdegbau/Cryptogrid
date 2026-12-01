@@ -2,7 +2,7 @@
 // what gets shared. The pure parts are exported for the tests; the setup
 // functions at the bottom wire them into the page.
 import { track, EVENTS } from './analytics.js';
-import { showToast } from './ui.js';
+import { showToast, showEggToast } from './ui.js';
 
 // --- A guess that is one digit everywhere ---
 
@@ -42,6 +42,20 @@ export const winFlavor = (wrongGuesses, totalGuesses) => {
     if (wrongGuesses === 0) return { kind: 'first', message: FIRST_GUESS_WIN };
     if (wrongGuesses === totalGuesses - 1) return { kind: 'last', message: LAST_GUESS_WIN };
     return { kind: null, message: null };
+};
+
+// The headings over those lines in the Easter-egg toast.
+export const WIN_FLAVOR_TITLES = Object.freeze({ first: 'First-guess win', last: 'Last-guess win' });
+
+// The Easter-egg toast for a first- or last-guess win.
+export const showWinFlavorToast = (kind) => {
+    if (!WIN_FLAVOR_TITLES[kind]) return;
+    showEggToast({
+        title: WIN_FLAVOR_TITLES[kind],
+        message: kind === 'first' ? FIRST_GUESS_WIN : LAST_GUESS_WIN,
+        digit: kind === 'first' ? 1 : null,
+        duration: 5000
+    });
 };
 
 // --- Seasons ---
@@ -110,8 +124,10 @@ export const setupKonami = () => {
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || !matches(e.key)) return;
         const on = document.body.classList.toggle('retro-keypad');
-        showToast(on ? 'Retro number pad unlocked.' : 'Back to the modern number pad.');
-        if (on) found('konami');
+        if (on) {
+            showEggToast({ title: 'Cheat code accepted', message: 'Retro number pad unlocked.' });
+            found('konami');
+        } else showToast('Back to the modern number pad.');
     });
 };
 
@@ -130,8 +146,10 @@ export const setupTitleTaps = () => {
         if (!tapped(performance.now())) return;
         const renamed = name.textContent === original;
         name.textContent = renamed ? TITLE_ALT : original;
-        showToast(renamed ? 'Pseudo means sort of. So: Sudoku-ish.' : `Back to ${original}.`);
-        if (renamed) found('title_taps');
+        if (renamed) {
+            showEggToast({ message: 'Pseudo means sort of. So: Sudoku-ish.' });
+            found('title_taps');
+        } else showToast(`Back to ${original}.`);
     });
 };
 
