@@ -11,7 +11,7 @@ import { rollInNumbers } from './rollIn.js';
 import { createCellInput, attachGuessPopover, setupKeypad, guessQuality } from './input.js';
 import {
     setResultMessage, setEndResult, updateGuessIcons, setupDialog,
-    playWinEffect, playLoseEffect, shake, showToast, wobbleLastPip
+    playWinEffect, playLoseEffect, shake, showEggToast, wobbleLastPip, winIntensity
 } from './ui.js';
 import { setupStatsDialog } from './stats.js';
 import { buildResultShare, gameUrl, CELL_EMOJI } from './share.js';
@@ -21,7 +21,7 @@ import { setupSettingsDialog } from './settings.js';
 import { track, EVENTS, setContextProvider, setTrackingEnabled, inputDevice, displayMode, ruleList, seconds } from './analytics.js';
 import { readAdminMode, practicePuzzleID, setupAdmin } from './admin.js';
 import {
-    sameDigitLine, winFlavor, seasonFor, applySeason, setupKonami, setupTitleTaps, trackEgg, FIRST_GUESS_WIN, LAST_GUESS_WIN
+    sameDigitLine, winFlavor, seasonFor, applySeason, setupKonami, setupTitleTaps, trackEgg, showWinFlavorToast
 } from './eggs.js';
 
 const TOTAL_GUESSES = 5;
@@ -403,8 +403,11 @@ const endGame = (won, { restoring = false, celebrateAfterMs = 0 } = {}) => {
 
     const timeSpent = elapsedSeconds();
     if (!restoring) {
-        if (won) playWinEffect(celebrateAfterMs, { big: flavor.kind === 'first' }); else playLoseEffect();
+        // The fewer guesses it took, the bigger the party (effects.js).
+        if (won) playWinEffect(celebrateAfterMs, { intensity: winIntensity(guessesUsed, TOTAL_GUESSES) }); else playLoseEffect();
         if (flavor.kind === 'last') wobbleLastPip();
+        // Once the winning guess has flipped in.
+        if (flavor.kind) setTimeout(() => showWinFlavorToast(flavor.kind), 900);
         if (flavor.kind) trackEgg(flavor.kind === 'first' ? 'first_guess_win' : 'last_guess_win');
         if (!state.practice) recordResult(storage, { date: state.puzzleDate, win: won, guessesUsed, timeSpent, v: STATS_VERSION });
         // After recordResult, so the player context includes this game.
@@ -506,7 +509,7 @@ const checkSolution = () => {
     // The same digit in every open cell gets a line of its own (eggs.js).
     const sameDigit = solved ? null : sameDigitLine(inputs.map(input => input.value));
     if (sameDigit) {
-        showToast(sameDigit, 3000);
+        showEggToast({ message: sameDigit, digit: inputs[0].value });
         trackEgg('same_digit');
     }
     // Sent before puzzle_complete, so the guess comes first in reports.
@@ -712,6 +715,14 @@ const init = async () => {
     if (admin) setupAdmin(adminActions());
 };
 
+// A win's effects as if it came on guess `n`, for the admin panel.
+const demoWinOnGuess = (n) => {
+    const flavor = winFlavor(n - 1, TOTAL_GUESSES);
+    if (flavor.kind === 'last') wobbleLastPip();
+    playWinEffect(0, { intensity: winIntensity(n, TOTAL_GUESSES) });
+    if (flavor.kind) setTimeout(() => showWinFlavorToast(flavor.kind), 900);
+};
+
 // What the admin panel can do to the game.
 const adminActions = () => ({
     todayID: state.todayID,
@@ -737,8 +748,11 @@ const adminActions = () => ({
         return null;
     },
     playWin: () => playWinEffect(0),
-    playFirstGuessWin: () => { showToast(FIRST_GUESS_WIN); playWinEffect(0, { big: true }); },
-    playLastGuessWin: () => { showToast(LAST_GUESS_WIN); wobbleLastPip(); playWinEffect(0); },
+    // A win on guess `n` of TOTAL_GUESSES, with its toast if it has one.
+    totalGuesses: TOTAL_GUESSES,
+    playWinOnGuess: demoWinOnGuess,
+    playFirstGuessWin: () => demoWinOnGuess(1),
+    playLastGuessWin: () => demoWinOnGuess(TOTAL_GUESSES),
     setSeason: applySeason,
     playLose: playLoseEffect,
     wipeToday: () => {

@@ -64,7 +64,8 @@ const setAnswersShown = (show, answerGrid) => {
 // Build the panel and its button. `game` gives what the panel needs:
 //   todayID, currentID, totalPuzzles, practice (bool), answerGrid(),
 //   rollIn(), playLines(), lineDemos, playLine(rule), playWin(), playLose(),
-//   playFirstGuessWin(), playLastGuessWin(), setSeason(name|null),
+//   totalGuesses, playWinOnGuess(n), playFirstGuessWin(), playLastGuessWin(),
+//   setSeason(name|null),
 //   wipeToday(), clearStats()
 export const setupAdmin = (game) => {
     const titleId = 'admin-title';
@@ -112,6 +113,10 @@ export const setupAdmin = (game) => {
             button('Win', after(game.playWin)),
             button('Lose', after(game.playLose))
         ]),
+        el('p', { className: 'admin-help', textContent: 'The win celebration shrinks with each guess it took.' }),
+        el('div', { className: 'admin-actions admin-actions-compact' },
+            Array.from({ length: game.totalGuesses }, (_, i) => button(`Win on guess ${i + 1}`, after(() => game.playWinOnGuess(i + 1))))
+        ),
 
         el('h3', { textContent: 'Easter eggs' }),
         el('p', { className: 'admin-help', textContent: 'A season lasts until you reload. Konami code: ↑↑↓↓←→←→BA. Title: tap it 7 times.' }),

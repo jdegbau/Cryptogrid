@@ -3,7 +3,7 @@
 import { track, EVENTS } from './analytics.js';
 import { createResultBadge } from './effects.js';
 
-export { playWinEffect, playLoseEffect } from './effects.js';
+export { playWinEffect, playLoseEffect, winIntensity } from './effects.js';
 
 export const prefersReducedMotion = () =>
     window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -34,6 +34,48 @@ export const showToast = (message, duration = 2500) => {
     toast.classList.add('visible');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toast.classList.remove('visible'), duration);
+};
+
+// The louder toast for an Easter egg or a special win: a card that springs
+// in under the app bar, with the logo's four squares (showing `digit`, if
+// given), a short `title` over the `message`, and a bar that runs down
+// until it goes. A tap dismisses it early.
+let eggTimer;
+export const showEggToast = ({ title = 'Easter egg found', message, digit = null, duration = 4200 }) => {
+    const toast = document.getElementById('egg-toast');
+    if (!toast) { showToast(message, duration); return; }
+    clearTimeout(eggTimer);
+    toast.classList.remove('visible');
+    toast.textContent = '';
+
+    const mark = document.createElement('span');
+    mark.className = 'egg-toast-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 4; i++) {
+        const tile = document.createElement('i');
+        if (digit != null) tile.textContent = String(digit);
+        mark.append(tile);
+    }
+    const body = document.createElement('span');
+    body.className = 'egg-toast-body';
+    const heading = document.createElement('span');
+    heading.className = 'egg-toast-title';
+    heading.textContent = title;
+    const text = document.createElement('span');
+    text.className = 'egg-toast-text';
+    text.textContent = message;
+    body.append(heading, text);
+    const timer = document.createElement('span');
+    timer.className = 'egg-toast-timer';
+    timer.setAttribute('aria-hidden', 'true');
+    toast.style.setProperty('--egg-duration', `${duration}ms`);
+    toast.append(mark, body, timer);
+
+    void toast.offsetWidth; // restart the entrance animation
+    toast.classList.add('visible');
+    const hide = () => { clearTimeout(eggTimer); toast.classList.remove('visible'); };
+    toast.onclick = hide;
+    eggTimer = setTimeout(hide, duration);
 };
 
 // One dot per guess; used guesses fade out.

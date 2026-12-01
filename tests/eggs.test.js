@@ -72,3 +72,15 @@ test('eggs: seven quick taps', () => {
     assert.equal(slow(2500), false, 'the pause restarted the count: 1500..2500 is only six');
     assert.equal(slow(2700), true, 'the seventh since the pause');
 });
+
+test('effects: the win celebration shrinks with each guess it took', async () => {
+    const { winIntensity, MAX_INTENSITY } = await import('../js/effects.js');
+    const levels = [1, 2, 3, 4, 5].map(n => winIntensity(n, 5));
+    assert.equal(levels[0], MAX_INTENSITY, 'first guess: the most');
+    assert.equal(levels[4], 1, 'last guess: the usual');
+    for (let i = 1; i < levels.length; i++) assert.ok(levels[i] < levels[i - 1], `guess ${i + 1} gets less than guess ${i}`);
+    // Each guess saved early is worth more than one saved late.
+    assert.ok(levels[0] - levels[1] > levels[3] - levels[4]);
+    assert.equal(winIntensity(0, 5), MAX_INTENSITY, 'clamped');
+    assert.equal(winIntensity(9, 5), 1, 'clamped');
+});

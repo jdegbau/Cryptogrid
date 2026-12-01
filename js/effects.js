@@ -336,23 +336,70 @@ const launchBats = (cx, cy, amount) => {
 
 const FLIP_SETTLE_MS = 900; // the guess flip across the grid (see grid.js)
 
+// How big the win celebration is: MAX_INTENSITY for a first-guess win,
+// easing down to 1 for a win on the last guess. Steepest at the start, so
+// each guess saved early is worth more than one saved late.
+export const MAX_INTENSITY = 4;
+export const winIntensity = (guessesUsed, totalGuesses) => {
+    if (!(totalGuesses > 1)) return MAX_INTENSITY;
+    const used = Math.min(Math.max(Math.round(guessesUsed) || 1, 1), totalGuesses);
+    const saved = (totalGuesses - used) / (totalGuesses - 1); // 1 on the first guess, 0 on the last
+    return 1 + (MAX_INTENSITY - 1) * Math.pow(saved, 1.5);
+};
+
+// The confetti for a win of intensity `n` (1..MAX_INTENSITY): a pop from
+// the grid and two cannons from the bottom corners, then, the bigger the
+// win, more of everything: cannons from the top, a second barrage, a
+// shower across the whole screen and a last pop from the grid.
+const winBursts = (n, cx, cy, w, h) => {
+    const more = Math.min(n, 2); // the opening volley grows up to twice its size
+    const bursts = [
+        { x: cx, y: cy, angle: -Math.PI / 2, spread: Math.PI * 2, count: Math.round(70 * more), speed: 650 * (1 + 0.1 * (n - 1)), delay: 180 },
+        { x: -10, y: h + 10, angle: -Math.PI / 2 + 0.55, spread: 0.7, count: Math.round(70 * more), speed: 1500, delay: 380 },
+        { x: w + 10, y: h + 10, angle: -Math.PI / 2 - 0.55, spread: 0.7, count: Math.round(70 * more), speed: 1500, delay: 380 }
+    ];
+    if (n >= 1.75) {
+        const count = Math.round(55 * Math.min(n - 1, 2));
+        bursts.push(
+            { x: -10, y: h * 0.25, angle: -0.35, spread: 0.6, count, speed: 1300, delay: 900 },
+            { x: w + 10, y: h * 0.25, angle: Math.PI + 0.35, spread: 0.6, count, speed: 1300, delay: 900 }
+        );
+    }
+    if (n >= 2.5) {
+        const count = Math.round(60 * (n - 1.5));
+        bursts.push(
+            { x: -10, y: h + 10, angle: -Math.PI / 2 + 0.4, spread: 0.9, count, speed: 1650, delay: 1500 },
+            { x: w + 10, y: h + 10, angle: -Math.PI / 2 - 0.4, spread: 0.9, count, speed: 1650, delay: 1500 }
+        );
+    }
+    if (n >= 3.5) {
+        // A shower from above, left to right, then one more pop.
+        const drops = 10;
+        for (let i = 0; i < drops; i++) {
+            bursts.push({ x: (w * (i + 0.5)) / drops, y: -20, angle: Math.PI / 2, spread: 1.2, count: 22, speed: 260, delay: 700 + i * 140 });
+        }
+        bursts.push({ x: cx, y: cy, angle: -Math.PI / 2, spread: Math.PI * 2, count: 130, speed: 900, delay: 2300 });
+    }
+    return bursts;
+};
+
 // Confetti goes off once the winning guess has flipped in. The cell wave
 // waits for `waveAfterMs` (e.g. until solved-line effects end), since both
-// animate the same cells. `big` (a first-guess win) throws more of it. In
-// season (data-season on <html>) the confetti takes the season's colors
-// and snow falls or bats fly out as well.
-export const playWinEffect = (waveAfterMs = 0, { big = false } = {}) => {
+// animate the same cells. `intensity` (see winIntensity) sets how much of
+// it there is. In season (data-season on <html>) the confetti takes the
+// season's colors and snow falls or bats fly out as well.
+export const playWinEffect = (waveAfterMs = 0, { intensity = 1 } = {}) => {
     if (prefersReducedMotion()) return;
+    const n = Math.min(Math.max(intensity, 1), MAX_INTENSITY);
     const season = document.documentElement.dataset.season;
     setTimeout(() => waveGrid('cell-celebrate', 70), Math.max(FLIP_SETTLE_MS, waveAfterMs));
+    // A big win gets a second lap of the wave.
+    if (n >= 2.5) setTimeout(() => waveGrid('cell-celebrate', 70), Math.max(FLIP_SETTLE_MS, waveAfterMs) + 1700);
     setTimeout(() => {
         const grid = document.getElementById('grid-cells');
         const r = grid?.getBoundingClientRect();
         const cx = r ? r.left + r.width / 2 : window.innerWidth / 2;
         const cy = r ? r.top + r.height / 2 : window.innerHeight / 2;
-        const w = window.innerWidth;
-        const h = window.innerHeight;
-        const n = big ? 1.7 : 1;
 
         if (season === 'winter') {
             launchSnow(n);
@@ -362,21 +409,7 @@ export const playWinEffect = (waveAfterMs = 0, { big = false } = {}) => {
             launchBats(cx, cy, n);
             return;
         }
-        const bursts = [
-            // A pop from the middle of the grid...
-            { x: cx, y: cy, angle: -Math.PI / 2, spread: Math.PI * 2, count: Math.round(70 * n), speed: 650 * (big ? 1.15 : 1), delay: 180 },
-            // ...then two cannons from the bottom corners.
-            { x: -10, y: h + 10, angle: -Math.PI / 2 + 0.55, spread: 0.7, count: Math.round(70 * n), speed: 1500, delay: 380 },
-            { x: w + 10, y: h + 10, angle: -Math.PI / 2 - 0.55, spread: 0.7, count: Math.round(70 * n), speed: 1500, delay: 380 }
-        ];
-        if (big) {
-            // A second round from the top corners for the first-guess win.
-            bursts.push(
-                { x: -10, y: h * 0.25, angle: -0.35, spread: 0.6, count: 60, speed: 1300, delay: 900 },
-                { x: w + 10, y: h * 0.25, angle: Math.PI + 0.35, spread: 0.6, count: 60, speed: 1300, delay: 900 }
-            );
-        }
-        launchConfetti(bursts);
+        launchConfetti(winBursts(n, cx, cy, window.innerWidth, window.innerHeight));
     }, FLIP_SETTLE_MS);
 };
 
